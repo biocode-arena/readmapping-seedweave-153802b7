@@ -1,0 +1,8 @@
+#define main seedweave_main
+#include "../mapper.cpp"
+#undef main
+int main(int argc,char**argv){if(argc<2){std::cerr<<"usage: check_long ref.fa [edits]\n";return 2;}bool edited=argc>2;Reference ref;ref.read(argv[1]);Index index;index.build(ref,7);int total=0,format_ok=0,unique=0,correct=0;double t=seconds();
+for(int cid=0;cid<(int)ref.ctg.size();++cid){auto&ct=ref.ctg[cid];for(int n:{500,12000,95000}){if(ct.end-ct.start<unsigned(n+200))continue;int st=ct.start+137;std::string q=ref.seq.substr(st,n);if(q.find('N')!=std::string::npos)continue;if(edited){std::string changed;for(int i=0;i<n;++i){if(i%47!=13){char b=q[i];if(i%137==11)b="ACGT"[(base(b)+1)%4];changed.push_back(b);}if(i%83==27)changed.push_back('A');}q=changed;}
+bool evidence=false;for(auto&s:seeds(q,index,100))if(s.range.size()==1)evidence=true;
+for(const std::string tech:{"ont","hifi"})for(bool rev:{false,true}){Read rd{"check",rev?revcomp(q):q,std::string(q.size(),'I')};auto[c,mq]=map_long(rd,index,tech);++total;int qlen=0,rlen=0,x=0;for(char op:c.cigar){if(op>='0'&&op<='9')x=x*10+op-'0';else{if(op=='M'||op=='I'||op=='S'||op=='='||op=='X')qlen+=x;if(op=='M'||op=='D'||op=='N'||op=='='||op=='X')rlen+=x;x=0;}}if(c.cid>=0&&qlen==(int)q.size()&&rlen==c.end-c.pos)++format_ok;if(evidence){++unique;int overlap=max<int64_t>(0,min(c.end,st+n)-max<int64_t>(c.pos,st));if(c.cid==cid&&c.rev==rev&&double(overlap)/(n+rlen-overlap)>=.5)++correct;else std::cerr<<"FAIL "<<cid<<' '<<n<<' '<<rev<<" -> "<<c.cid<<' '<<c.pos<<' '<<c.end<<' '<<c.rev<<'\n';}}}}
+std::cout<<"Reference-substring checks "<<total<<", valid CIGAR "<<format_ok<<", unique placements "<<correct<<'/'<<unique<<", seconds "<<seconds()-t<<'\n';return total==format_ok&&unique==correct?0:1;}
